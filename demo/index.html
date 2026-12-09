@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>xterm-addon-bidi demo</title>
+    <style>
+      body { margin: 0; padding: 16px; background: #1e1e1e; color: #ccc; font-family: system-ui, sans-serif; }
+      .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+      .term { height: 260px; }
+    </style>
+  </head>
+  <body>
+    <div class="row">
+      <div><h3>Without addon</h3><div id="before" class="term"></div></div>
+      <div><h3>With addon</h3><div id="after" class="term"></div></div>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

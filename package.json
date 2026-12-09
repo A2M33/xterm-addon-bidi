@@ -1,0 +1,31 @@
+{
+  "name": "xterm-addon-bidi",
+  "version": "0.0.0",
+  "description": "RTL and BiDi rendering (Persian, Arabic, Hebrew) for xterm.js",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "demo": "vite demo",
+    "test": "playwright test"
+  },
+  "keywords": ["xterm", "xterm.js", "addon", "bidi", "rtl", "persian", "arabic", "hebrew", "terminal"],
+  "repository": { "type": "git", "url": "git+https://github.com/A2M33/xterm-addon-bidi.git" },
+  "license": "MIT",
+  "peerDependencies": {
+    "@xterm/xterm": "^6.0.0"
+  },
+  "dependencies": {
+    "bidi-js": "1.1.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@xterm/addon-webgl": "^0.19.0",
+    "@xterm/xterm": "^6.0.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
+  }
+}
