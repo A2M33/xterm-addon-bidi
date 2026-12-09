@@ -26,7 +26,10 @@ interface BufferLineLike {
 }
 
 interface LineView {
+  /** One character per cell, in visual order. */
+  visual: string;
   visualToLogical: number[];
+  logicalToVisual: number[];
   joins: [number, number][];
   /** Visual columns whose character must be drawn mirrored, e.g. "(" shown as ")". */
   mirrored: Map<number, string>;
@@ -68,7 +71,9 @@ function buildView(line: BufferLineLike, cols: number, probe: CellLike, directio
     const original = text[visualToLogical[x]];
     if (visual[x] !== original && !inJoin(x)) mirrored.set(x, visual[x]);
   }
-  return { visualToLogical, joins, mirrored };
+  const logicalToVisual = new Array<number>(visualToLogical.length);
+  visualToLogical.forEach((l, v) => (logicalToVisual[l] = v));
+  return { visual, visualToLogical, logicalToVisual, joins, mirrored };
 }
 
 function makeVisualLine(line: BufferLineLike, view: LineView, stretch?: (text: string, cells: number) => string): BufferLineLike {
@@ -143,20 +148,85 @@ export function hookWebglRenderer(terminal: Terminal, direction: BaseDirection =
     };
     joinerService.getJoinedCharacters = (row: number) => {
       const view = viewFor(row);
-      return view ? view.joins.map((r) => [r[0], r[1]] as [number, number]) : originalJoins.call(joinerService, row);
+      if (!view) return originalJoins.call(joinerService, row);
+      // The renderer refuses to join a range whose selection state is mixed or that
+      // holds the cursor, and then draws every letter unjoined. Split runs at those
+      // edges instead, so each part stays joined.
+      const isSel = (x: number) =>
+        selection && originalIsSelected ? !!originalIsSelected.call(selection, terminal, view.visualToLogical[x], row) : false;
+      const cursorAt = row === cursorRow && cursorView ? cursorView.logicalToVisual[realActive.cursorX] : -1;
+      const out: [number, number][] = [];
+      for (const [s0, e0] of view.joins) {
+        let s = s0;
+        for (let x = s0 + 1; x <= e0; x++) {
+          const edge = x === e0 || isSel(x) !== isSel(x - 1) || x === cursorAt || x - 1 === cursorAt;
+          if (edge) {
+            // A space at the edge of a part would be drawn on the wrong side of it.
+            let a = s;
+            let b = x;
+            while (a < b && view.visual[a] === " ") a++;
+            while (b > a && view.visual[b - 1] === " ") b--;
+            if (b - a > 1 && !(cursorAt >= a && cursorAt < b)) out.push([a, b]);
+            s = x;
+          }
+        }
+      }
+      return out;
     };
+    // Cursor: the renderer compares the logical cursorX with visual columns.
+    const ns = terminal.buffer as any;
+    const realActive = ns.active;
+    const cursorRow = realActive.baseY + realActive.cursorY;
+    const cursorView = viewFor(cursorRow);
+    if (cursorView) {
+      const mapped = Object.create(realActive);
+      const visualX = cursorView.logicalToVisual[realActive.cursorX];
+      Object.defineProperty(mapped, "cursorX", { value: visualX ?? realActive.cursorX });
+      Object.defineProperty(ns, "active", { value: mapped, configurable: true });
+    }
+
+    // Selection is stored in logical columns; ask about the logical cell behind each visual one.
+    const selection = this._model?.selection;
+    const originalIsSelected = selection?.isCellSelected;
+    if (selection && originalIsSelected) {
+      selection.isCellSelected = (t: unknown, x: number, row: number) => {
+        const view = viewFor(row);
+        return originalIsSelected.call(selection, t, view ? view.visualToLogical[x] ?? x : x, row);
+      };
+    }
+
     try {
       return originalUpdate.call(this, start, end);
     } finally {
       delete lines.get; // restores the prototype method
       if (lines.get !== originalGet) lines.get = originalGet;
       joinerService.getJoinedCharacters = originalJoins;
+      if (cursorView) delete ns.active;
+      if (selection && originalIsSelected) delete selection.isCellSelected;
+      if (selection && selection.isCellSelected !== originalIsSelected) selection.isCellSelected = originalIsSelected;
     }
   };
+
+  // Mouse: a click lands on a visual column; selection and links want the logical one.
+  const mouseService = core._mouseService;
+  const originalGetCoords = mouseService?.getCoords;
+  const mouseProbe = new (probe as any).constructor();
+  if (mouseService && originalGetCoords) {
+    mouseService.getCoords = function (...args: unknown[]) {
+      const coords = originalGetCoords.apply(this, args) as [number, number] | undefined;
+      if (!coords) return coords;
+      const row = coords[1] - 1 + core.buffer.ydisp;
+      const line = core.buffer.lines.get(row) as BufferLineLike | undefined;
+      const view = line && buildView(line, core.cols, mouseProbe, direction);
+      const logical = view?.visualToLogical[coords[0] - 1];
+      return logical === undefined ? coords : [logical + 1, coords[1]];
+    };
+  }
 
   return {
     dispose() {
       renderer._updateModel = originalUpdate;
+      if (mouseService && originalGetCoords) delete mouseService.getCoords;
     },
   };
 }
