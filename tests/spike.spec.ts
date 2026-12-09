@@ -29,6 +29,6 @@ test("spike A screenshot", async ({ page }) => {
     .waitForFunction(() => (window as unknown as { spikeReady?: boolean }).spikeReady === true, null, { timeout: 15_000 })
     .catch(() => logs.push("[test] spikeReady never set"));
   await page.waitForTimeout(1000);
-  await page.screenshot({ path: "test-results/spike-a.png", fullPage: true });
+  await page.screenshot({ path: "docs/spike-ab.png", fullPage: true });
   console.log(logs.join("\n"));
 });

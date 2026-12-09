@@ -2,17 +2,18 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>spike A: character joiner</title>
+    <title>spikes A and B</title>
     <style>
       body { margin: 0; padding: 16px; background: #1e1e1e; color: #ccc; font-family: system-ui, sans-serif; }
-      .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+      .row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
       .term { height: 240px; }
     </style>
   </head>
   <body>
     <div class="row">
-      <div><h3>WebGL, no joiner</h3><div id="before" class="term"></div></div>
-      <div><h3>WebGL + RTL-run joiner</h3><div id="after" class="term"></div></div>
+      <div><h3>WebGL, nothing</h3><div id="none" class="term"></div></div>
+      <div><h3>A: public joiner</h3><div id="joiner" class="term"></div></div>
+      <div><h3>B: internal reorder + joiner</h3><div id="internal" class="term"></div></div>
     </div>
     <script type="module" src="./spike.ts"></script>
   </body>
