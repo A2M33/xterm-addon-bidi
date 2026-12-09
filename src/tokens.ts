@@ -4,7 +4,6 @@
  * text. Inside a Persian sentence the BiDi algorithm then moves their
  * separators: "/var/log/app" is shown as "var/log/app/". Treating each token
  * as one strong left-to-right unit keeps it intact.
-
  */
 const TECHNICAL = new RegExp(
   [
