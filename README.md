@@ -44,6 +44,8 @@ new BidiAddon({
 - `"always"` reorders everywhere.
 - `"never"` only joins letters. Use it when every program you run already writes text in display order.
 
+A program can also tell the terminal what it wants with BDSM, the BiDi mode from ECMA-48 that the [freedesktop terminal BiDi proposal](https://terminal-wg.pages.freedesktop.org/bidi/) builds on: `CSI 8 h` means "I lay out RTL text myself", `CSI 8 l` means "the terminal does it". The addon follows that request over the `reorder` option.
+
 Some full-screen programs, Claude Code among them, write Persian already reversed for display. Reordering that text a second time would scramble it, which is why `"auto"` leaves the alternate screen alone:
 
 | xterm.js | with xterm-addon-bidi |

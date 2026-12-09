@@ -15,6 +15,9 @@ export interface BidiAddonOptions {
    *   by full-screen programs (Claude Code, editors), assume the program already
    *   wrote visual order and only join letters.
    * - "always": always reorder. "never": never reorder, only join letters.
+   *
+   * A program can override this with BDSM: `CSI 8 h` (it lays out RTL text
+   * itself, so only join letters) or `CSI 8 l` (the terminal reorders).
    */
   reorder?: ReorderMode;
 }
@@ -33,6 +36,13 @@ export class BidiAddon implements ITerminalAddon {
   private hook: InternalHook | null = null;
   private hookedRenderer: unknown;
   private onRender: IDisposable | undefined;
+  private parserHooks: IDisposable[] = [];
+  /**
+   * BiDi mode a program asked for with BDSM (ECMA-48 mode 8): "explicit"
+   * (CSI 8 h) means the program lays out RTL text itself, "implicit" (CSI 8 l)
+   * asks the terminal to do it. Undefined until a program sends either.
+   */
+  private bdsm: "implicit" | "explicit" | undefined;
 
   constructor(options: BidiAddonOptions = {}) {
     this.options = { direction: options.direction ?? "auto", reorder: options.reorder ?? "auto" };
@@ -45,15 +55,37 @@ export class BidiAddon implements ITerminalAddon {
 
   activate(terminal: Terminal): void {
     this.terminal = terminal;
+    // BDSM, as in the freedesktop terminal BiDi proposal (terminal-wg.pages.freedesktop.org/bidi).
+    // Returning false lets xterm.js run its own handler for any other mode in the same sequence.
+    const bdsm = (value: "implicit" | "explicit") => (params: (number | number[])[]) => {
+      if (params.some((p) => p === 8)) {
+        this.bdsm = value;
+        terminal.refresh(0, terminal.rows - 1);
+      }
+      return false;
+    };
+    this.parserHooks.push(
+      terminal.parser.registerCsiHandler({ final: "h" }, bdsm("explicit")),
+      terminal.parser.registerCsiHandler({ final: "l" }, bdsm("implicit"))
+    );
     this.tryAttach();
     this.onRender = terminal.onRender(() => this.tryAttach());
   }
 
   dispose(): void {
     this.onRender?.dispose();
+    this.parserHooks.forEach((h) => h.dispose());
+    this.parserHooks = [];
     this.hook?.dispose();
     this.hook = null;
     this.terminal = undefined;
+  }
+
+  /** The mode in effect: a program's BDSM request wins over the option. */
+  private reorderMode(): ReorderMode {
+    if (this.bdsm === "explicit") return "never";
+    if (this.bdsm === "implicit") return "always";
+    return this.options.reorder;
   }
 
   private tryAttach(): void {
@@ -62,7 +94,7 @@ export class BidiAddon implements ITerminalAddon {
     const renderer = (terminal as any)._core?._renderService?._renderer?.value;
     if (renderer === this.hookedRenderer && this.hook) return;
     this.hook?.dispose();
-    this.hook = hookWebglRenderer(terminal, this.options.direction, this.options.reorder);
+    this.hook = hookWebglRenderer(terminal, this.options.direction, () => this.reorderMode());
     this.hookedRenderer = renderer;
     if (this.hook) terminal.refresh(0, terminal.rows - 1);
   }

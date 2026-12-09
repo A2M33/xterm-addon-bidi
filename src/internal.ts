@@ -181,7 +181,7 @@ export type ReorderMode = "auto" | "always" | "never";
 export function hookWebglRenderer(
   terminal: Terminal,
   direction: BaseDirection = "auto",
-  reorder: ReorderMode = "auto"
+  reorder: ReorderMode | (() => ReorderMode) = "auto"
 ): InternalHook | null {
   const core = (terminal as any)._core;
   const renderer = core?._renderService?._renderer?.value;
@@ -194,7 +194,10 @@ export function hookWebglRenderer(
 
   // "auto": full-screen programs (alternate screen) lay out RTL text themselves,
   // so only join letters there; reorder plain output in the normal screen.
-  const isShapeOnly = () => reorder === "never" || (reorder === "auto" && core.buffers?.active === core.buffers?.alt);
+  const isShapeOnly = () => {
+    const mode = typeof reorder === "function" ? reorder() : reorder;
+    return mode === "never" || (mode === "auto" && core.buffers?.active === core.buffers?.alt);
+  };
 
   let measure: Measure | undefined;
   let measureFont = "";

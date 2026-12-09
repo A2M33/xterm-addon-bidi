@@ -92,3 +92,17 @@ test("selection highlights the visual cells of the selected logical text, and co
   });
   expect(r).toEqual({ text: "سل", logical4: true, logical6: false });
 });
+
+test("BDSM: CSI 8 h stops reordering, CSI 8 l brings it back", async ({ page }) => {
+  const cursorVisual = () =>
+    page.evaluate(async () => {
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const t = (window as unknown as Win).term;
+      return t._core._renderService._renderer.value._model.cursor?.x;
+    });
+  // Logical cursor at column 2 of "سلام" (ا). Reordered, ا is drawn at visual column 1.
+  await openInteract(page, "\x1b[8hسلام\x1b[2D");
+  expect(await cursorVisual()).toBe(2); // explicit mode: cells stay in buffer order
+  await page.evaluate(() => new Promise<void>((d) => (window as unknown as Win).term.write("\x1b[8l", () => d())));
+  expect(await cursorVisual()).toBe(1); // implicit mode: reordered
+});
