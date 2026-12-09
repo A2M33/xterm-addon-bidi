@@ -13,6 +13,7 @@
 import type { Terminal } from "@xterm/xterm";
 import { reorderLine, needsBidi, type BaseDirection } from "./reorder.js";
 import { rtlRuns } from "./joiner.js";
+import { maskTechnicalTokens } from "./tokens.js";
 import { canvasMeasure, stretchWithKashida, type Measure } from "./kashida.js";
 
 interface CellLike {
@@ -110,7 +111,16 @@ function computeView(line: BufferLineLike, cols: number, probe: CellLike, direct
   // Trailing empty cells are not part of the paragraph: keep lines left-aligned
   // the way terminal programs expect, and reorder only the used part.
   const used = text.replace(/ +$/, "").length;
-  const { visual, visualToLogical } = reorderLine(text.slice(0, used), direction);
+  // Paths, URLs and flags reorder as single left-to-right units (see tokens.ts).
+  const masked = maskTechnicalTokens(text.slice(0, used));
+  const reordered = reorderLine(masked, direction);
+  const visualToLogical = reordered.visualToLogical;
+  // Put the real characters back; keep a mirrored glyph only where the algorithm mirrored one.
+  let visual = "";
+  for (let x = 0; x < used; x++) {
+    const l = visualToLogical[x];
+    visual += masked[l] === text[l] ? reordered.visual[x] : text[l];
+  }
   for (let x = used; x < cols; x++) visualToLogical.push(x);
 
   const joins = rtlRuns(visual);
