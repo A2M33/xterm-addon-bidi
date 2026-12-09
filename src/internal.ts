@@ -55,7 +55,46 @@ function cellText(line: BufferLineLike, cols: number, probe: CellLike): string {
   return text;
 }
 
+/** Views keyed by line content: redraws and scrolling hit the same lines again and again. */
+const viewCache = new Map<string, LineView | null>();
+const VIEW_CACHE_MAX = 4000;
+
+function isRtlCodepoint(cp: number): boolean {
+  return (cp >= 0x0590 && cp <= 0x08ff) || (cp >= 0xfb1d && cp <= 0xfdff) || (cp >= 0xfe70 && cp <= 0xfeff);
+}
+
+/**
+ * Fast path for the common case (no RTL at all): scan the line's packed cell
+ * data (BufferLine._data, 3 uint32 per cell, codepoint in the low 21 bits of
+ * the first) without allocating. Falls back to a string test if the layout is
+ * not what xterm 6.0 uses.
+ */
+function lineHasRtl(line: BufferLineLike): boolean {
+  const data = (line as any)._data as Uint32Array | undefined;
+  if (!(data instanceof Uint32Array)) return needsBidi(line.translateToString(true));
+  const combined = (line as any)._combined as Record<number, string>;
+  for (let i = 0, n = data.length; i < n; i += 3) {
+    const content = data[i];
+    if (content & 0x200000) {
+      if (needsBidi(combined[i / 3] ?? "")) return true;
+    } else if (isRtlCodepoint(content & 0x1fffff)) return true;
+  }
+  return false;
+}
+
 function buildView(line: BufferLineLike, cols: number, probe: CellLike, direction: BaseDirection): LineView | null {
+  if (!lineHasRtl(line)) return null;
+  const plain = line.translateToString(true);
+  const key = `${direction}|${cols}|${plain}`;
+  const cached = viewCache.get(key);
+  if (cached !== undefined) return cached;
+  const view = computeView(line, cols, probe, direction);
+  if (viewCache.size >= VIEW_CACHE_MAX) viewCache.delete(viewCache.keys().next().value!);
+  viewCache.set(key, view);
+  return view;
+}
+
+function computeView(line: BufferLineLike, cols: number, probe: CellLike, direction: BaseDirection): LineView | null {
   const text = cellText(line, cols, probe);
   if (!needsBidi(text)) return null;
   // Trailing empty cells are not part of the paragraph: keep lines left-aligned
@@ -132,6 +171,13 @@ export function hookWebglRenderer(terminal: Terminal, direction: BaseDirection =
   renderer._updateModel = function (start: number, end: number) {
     const lines = core.buffer.lines;
     const originalGet = lines.get;
+    // Nothing to do on screens without RTL text: run the original untouched.
+    let anyRtl = false;
+    for (let y = Math.max(0, start); y <= end && !anyRtl; y++) {
+      const line = originalGet.call(lines, y + core.buffer.ydisp) as BufferLineLike | undefined;
+      anyRtl = !!line && lineHasRtl(line);
+    }
+    if (!anyRtl) return originalUpdate.call(this, start, end);
     const views = new Map<number, LineView | null>();
     const viewFor = (row: number): LineView | null => {
       if (!views.has(row)) {

@@ -4,9 +4,16 @@ import { WebglAddon } from "@xterm/addon-webgl";
 import { BidiAddon } from "../src/index.js";
 
 // Test page: exposes the terminal so Playwright can drive it.
-const term = new Terminal({ cols: 30, rows: 6, fontSize: 16, allowProposedApi: true });
+// Query: ?bidi=0 leaves the addon out; ?cols=&rows= set the size.
+const params = new URLSearchParams(location.search);
+const term = new Terminal({
+  cols: Number(params.get("cols") ?? 30),
+  rows: Number(params.get("rows") ?? 6),
+  fontSize: 16,
+  allowProposedApi: true,
+});
 term.open(document.getElementById("t")!);
 term.loadAddon(new WebglAddon());
 const addon = new BidiAddon();
-term.loadAddon(addon);
+if (params.get("bidi") !== "0") term.loadAddon(addon);
 Object.assign(window, { term, addon });
