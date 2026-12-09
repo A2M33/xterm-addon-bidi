@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Claude Code session replay</title>
+    <style>
+      body { margin: 0; padding: 12px; background: #1e1e1e; color: #ccc; font-family: system-ui, sans-serif; }
+      h3 { margin: 6px 0; font-size: 14px; }
+      .term { margin-bottom: 12px; }
+    </style>
+  </head>
+  <body>
+    <h3>xterm.js, no addon</h3><div id="before" class="term"></div>
+    <h3>xterm.js + BidiAddon</h3><div id="after" class="term"></div>
+    <script type="module" src="./replay.ts"></script>
+  </body>
+</html>

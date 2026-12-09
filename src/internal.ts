@@ -26,6 +26,12 @@ interface BufferLineLike {
 }
 
 interface LineView {
+  /**
+   * Shape-only view: the program already wrote this line in visual order (as
+   * full-screen apps like Claude Code do), so cells stay put and only RTL runs
+   * are joined.
+   */
+  shapeOnly: boolean;
   /** One character per cell, in visual order. */
   visual: string;
   visualToLogical: number[];
@@ -82,21 +88,25 @@ function lineHasRtl(line: BufferLineLike): boolean {
   return false;
 }
 
-function buildView(line: BufferLineLike, cols: number, probe: CellLike, direction: BaseDirection): LineView | null {
+function buildView(line: BufferLineLike, cols: number, probe: CellLike, direction: BaseDirection, shapeOnly: boolean): LineView | null {
   if (!lineHasRtl(line)) return null;
   const plain = line.translateToString(true);
-  const key = `${direction}|${cols}|${plain}`;
+  const key = `${shapeOnly ? "s" : direction}|${cols}|${plain}`;
   const cached = viewCache.get(key);
   if (cached !== undefined) return cached;
-  const view = computeView(line, cols, probe, direction);
+  const view = computeView(line, cols, probe, direction, shapeOnly);
   if (viewCache.size >= VIEW_CACHE_MAX) viewCache.delete(viewCache.keys().next().value!);
   viewCache.set(key, view);
   return view;
 }
 
-function computeView(line: BufferLineLike, cols: number, probe: CellLike, direction: BaseDirection): LineView | null {
+function computeView(line: BufferLineLike, cols: number, probe: CellLike, direction: BaseDirection, shapeOnly: boolean): LineView | null {
   const text = cellText(line, cols, probe);
   if (!needsBidi(text)) return null;
+  if (shapeOnly) {
+    const identity = Array.from({ length: cols }, (_, i) => i);
+    return { shapeOnly, visual: text, visualToLogical: identity, logicalToVisual: identity.slice(), joins: rtlRuns(text), mirrored: new Map() };
+  }
   // Trailing empty cells are not part of the paragraph: keep lines left-aligned
   // the way terminal programs expect, and reorder only the used part.
   const used = text.replace(/ +$/, "").length;
@@ -112,7 +122,17 @@ function computeView(line: BufferLineLike, cols: number, probe: CellLike, direct
   }
   const logicalToVisual = new Array<number>(visualToLogical.length);
   visualToLogical.forEach((l, v) => (logicalToVisual[l] = v));
-  return { visual, visualToLogical, logicalToVisual, joins, mirrored };
+  return { shapeOnly, visual, visualToLogical, logicalToVisual, joins, mirrored };
+}
+
+/**
+ * The browser shapes and reorders logical text. For a run that is already in
+ * visual order, rebuild the logical text it came from: reverse the run, then
+ * restore the left-to-right order of the numbers and Latin words inside it.
+ */
+export function visualRunToLogical(run: string): string {
+  const reversed = Array.from(run).reverse().join("");
+  return reversed.replace(/[0-9۰-۹٠-٩A-Za-z][0-9۰-۹٠-٩A-Za-z.,:\/_-]*/g, (m) => Array.from(m).reverse().join(""));
 }
 
 function makeVisualLine(line: BufferLineLike, view: LineView, stretch?: (text: string, cells: number) => string): BufferLineLike {
@@ -135,6 +155,7 @@ function makeVisualLine(line: BufferLineLike, view: LineView, stretch?: (text: s
     const logical = v2l.slice(start, end).sort((a, b) => a - b);
     let out = "";
     for (const l of logical) out += line.translateToString(false, l, l + 1);
+    if (view.shapeOnly) out = visualRunToLogical(out);
     return stretch ? stretch(out, end - start) : out;
   };
   return visualLine;
@@ -145,7 +166,13 @@ export interface InternalHook {
 }
 
 /** Returns null when the internals it needs are not where it expects them. */
-export function hookWebglRenderer(terminal: Terminal, direction: BaseDirection = "auto"): InternalHook | null {
+export type ReorderMode = "auto" | "always" | "never";
+
+export function hookWebglRenderer(
+  terminal: Terminal,
+  direction: BaseDirection = "auto",
+  reorder: ReorderMode = "auto"
+): InternalHook | null {
   const core = (terminal as any)._core;
   const renderer = core?._renderService?._renderer?.value;
   const joinerService = renderer?._characterJoinerService;
@@ -154,6 +181,10 @@ export function hookWebglRenderer(terminal: Terminal, direction: BaseDirection =
   const probe = renderer._workCell2 as CellLike;
   const originalUpdate = renderer._updateModel;
   const originalJoins = joinerService.getJoinedCharacters;
+
+  // "auto": full-screen programs (alternate screen) lay out RTL text themselves,
+  // so only join letters there; reorder plain output in the normal screen.
+  const isShapeOnly = () => reorder === "never" || (reorder === "auto" && core.buffers?.active === core.buffers?.alt);
 
   let measure: Measure | undefined;
   let measureFont = "";
@@ -178,11 +209,12 @@ export function hookWebglRenderer(terminal: Terminal, direction: BaseDirection =
       anyRtl = !!line && lineHasRtl(line);
     }
     if (!anyRtl) return originalUpdate.call(this, start, end);
+    const shapeOnly = isShapeOnly();
     const views = new Map<number, LineView | null>();
     const viewFor = (row: number): LineView | null => {
       if (!views.has(row)) {
         const line = originalGet.call(lines, row) as BufferLineLike | undefined;
-        views.set(row, line ? buildView(line, core.cols, probe, direction) : null);
+        views.set(row, line ? buildView(line, core.cols, probe, direction, shapeOnly) : null);
       }
       return views.get(row)!;
     };
@@ -263,7 +295,7 @@ export function hookWebglRenderer(terminal: Terminal, direction: BaseDirection =
       if (!coords) return coords;
       const row = coords[1] - 1 + core.buffer.ydisp;
       const line = core.buffer.lines.get(row) as BufferLineLike | undefined;
-      const view = line && buildView(line, core.cols, mouseProbe, direction);
+      const view = line && buildView(line, core.cols, mouseProbe, direction, isShapeOnly());
       const logical = view?.visualToLogical[coords[0] - 1];
       return logical === undefined ? coords : [logical + 1, coords[1]];
     };

@@ -1,6 +1,7 @@
 import type { IDisposable, ITerminalAddon, Terminal } from "@xterm/xterm";
 import type { BaseDirection } from "./reorder.js";
-import { hookWebglRenderer, type InternalHook } from "./internal.js";
+import { hookWebglRenderer, type InternalHook, type ReorderMode } from "./internal.js";
+export type { ReorderMode } from "./internal.js";
 
 export { reorderLine, needsBidi } from "./reorder.js";
 export type { BaseDirection, ReorderResult } from "./reorder.js";
@@ -8,6 +9,14 @@ export type { BaseDirection, ReorderResult } from "./reorder.js";
 export interface BidiAddonOptions {
   /** Paragraph direction for each line. "auto" follows the first strong character. */
   direction?: BaseDirection;
+  /**
+   * When to reorder RTL text into visual order. Letters are joined in every mode.
+   * - "auto" (default): reorder in the normal screen; in the alternate screen used
+   *   by full-screen programs (Claude Code, editors), assume the program already
+   *   wrote visual order and only join letters.
+   * - "always": always reorder. "never": never reorder, only join letters.
+   */
+  reorder?: ReorderMode;
 }
 
 /**
@@ -26,7 +35,7 @@ export class BidiAddon implements ITerminalAddon {
   private onRender: IDisposable | undefined;
 
   constructor(options: BidiAddonOptions = {}) {
-    this.options = { direction: options.direction ?? "auto" };
+    this.options = { direction: options.direction ?? "auto", reorder: options.reorder ?? "auto" };
   }
 
   /** True while the addon is drawing RTL text (WebGL renderer found and hooked). */
@@ -53,7 +62,7 @@ export class BidiAddon implements ITerminalAddon {
     const renderer = (terminal as any)._core?._renderService?._renderer?.value;
     if (renderer === this.hookedRenderer && this.hook) return;
     this.hook?.dispose();
-    this.hook = hookWebglRenderer(terminal, this.options.direction);
+    this.hook = hookWebglRenderer(terminal, this.options.direction, this.options.reorder);
     this.hookedRenderer = renderer;
     if (this.hook) terminal.refresh(0, terminal.rows - 1);
   }
