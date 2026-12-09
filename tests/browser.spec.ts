@@ -69,8 +69,9 @@ test("a click on a visual cell maps to its logical column", async ({ page }) => 
     const cell = core._renderService.dimensions.css.cell;
     const screen = t.element.querySelector(".xterm-screen") as HTMLElement;
     const box = screen.getBoundingClientRect();
+    const mouse = core._mouseCoordsService ?? core._mouseService; // 6.1 / 6.0
     const at = (visual: number) =>
-      core._mouseService.getCoords(
+      mouse.getCoords(
         { clientX: box.left + (visual + 0.5) * cell.width, clientY: box.top + 0.5 * cell.height },
         screen, t.cols, t.rows, false
       )[0] - 1;

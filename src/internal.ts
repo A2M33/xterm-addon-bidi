@@ -188,7 +188,11 @@ export function hookWebglRenderer(
   const joinerService = renderer?._characterJoinerService;
   if (!renderer || typeof renderer._updateModel !== "function" || !joinerService) return null;
 
-  const probe = renderer._workCell2 as CellLike;
+  // A spare cell to read lines with. xterm 6.0 keeps one (_workCell2); 6.1 dropped it,
+  // so build a fresh one of the same class as _workCell.
+  const WorkCell = renderer._workCell2?.constructor ?? renderer._workCell?.constructor;
+  const probe = (typeof WorkCell === "function" ? new WorkCell() : undefined) as CellLike | undefined;
+  if (!probe || typeof probe.getChars !== "function" || typeof core.buffer?.lines?.get !== "function") return null;
   const originalUpdate = renderer._updateModel;
   const originalJoins = joinerService.getJoinedCharacters;
 
@@ -212,7 +216,20 @@ export function hookWebglRenderer(
     return cellWidth ? stretchWithKashida(text, cells * cellWidth, measure!) : text;
   };
 
+  let broken = false;
   renderer._updateModel = function (start: number, end: number) {
+    if (broken) return originalUpdate.call(this, start, end);
+    try {
+      return bidiUpdate.call(this, start, end);
+    } catch (error) {
+      // xterm.js internals changed under us: stop reordering, keep the terminal working.
+      broken = true;
+      console.warn("xterm-addon-bidi: disabled, xterm.js internals differ from the supported version", error);
+      return originalUpdate.call(this, start, end);
+    }
+  };
+
+  const bidiUpdate = function (this: any, start: number, end: number) {
     const lines = core.buffer.lines;
     const originalGet = lines.get;
     // Nothing to do on screens without RTL text: run the original untouched.
@@ -299,13 +316,14 @@ export function hookWebglRenderer(
   };
 
   // Mouse: a click lands on a visual column; selection and links want the logical one.
-  const mouseService = core._mouseService;
+  // xterm 6.0 keeps getCoords on _mouseService; 6.1 moved it to _mouseCoordsService.
+  const mouseService = [core._mouseCoordsService, core._mouseService].find((s) => typeof s?.getCoords === "function");
   const originalGetCoords = mouseService?.getCoords;
-  const mouseProbe = new (probe as any).constructor();
+  const mouseProbe = new WorkCell() as CellLike;
   if (mouseService && originalGetCoords) {
     mouseService.getCoords = function (...args: unknown[]) {
       const coords = originalGetCoords.apply(this, args) as [number, number] | undefined;
-      if (!coords) return coords;
+      if (!coords || broken) return coords;
       const row = coords[1] - 1 + core.buffer.ydisp;
       const line = core.buffer.lines.get(row) as BufferLineLike | undefined;
       const view = line && buildView(line, core.cols, mouseProbe, direction, isShapeOnly());

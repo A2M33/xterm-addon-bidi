@@ -94,7 +94,11 @@ export class BidiAddon implements ITerminalAddon {
     const renderer = (terminal as any)._core?._renderService?._renderer?.value;
     if (renderer === this.hookedRenderer && this.hook) return;
     this.hook?.dispose();
-    this.hook = hookWebglRenderer(terminal, this.options.direction, () => this.reorderMode());
+    try {
+      this.hook = hookWebglRenderer(terminal, this.options.direction, () => this.reorderMode());
+    } catch {
+      this.hook = null; // unsupported xterm.js internals: leave the terminal as it is
+    }
     this.hookedRenderer = renderer;
     if (this.hook) terminal.refresh(0, terminal.rows - 1);
   }
