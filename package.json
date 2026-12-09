@@ -5,15 +5,31 @@
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "demo": "vite demo",
-    "test": "playwright test"
+    "test": "playwright test",
+    "perf": "node -e \"process.env.PERF=1;require('child_process').execSync('npx playwright test',{stdio:'inherit',env:process.env})\""
   },
-  "keywords": ["xterm", "xterm.js", "addon", "bidi", "rtl", "persian", "arabic", "hebrew", "terminal"],
-  "repository": { "type": "git", "url": "git+https://github.com/A2M33/xterm-addon-bidi.git" },
+  "keywords": [
+    "xterm",
+    "xterm.js",
+    "addon",
+    "bidi",
+    "rtl",
+    "persian",
+    "arabic",
+    "hebrew",
+    "terminal"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/A2M33/xterm-addon-bidi.git"
+  },
   "license": "MIT",
   "peerDependencies": {
     "@xterm/xterm": "^6.0.0"

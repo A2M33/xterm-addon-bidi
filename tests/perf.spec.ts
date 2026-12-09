@@ -45,14 +45,17 @@ async function modelTime(page: Page, bidi: boolean, kind: "ltr" | "mixed"): Prom
 }
 
 test("LTR-only output: addon overhead under 10%", async ({ page }) => {
-  test.setTimeout(240_000);
-  const runs = async (bidi: boolean) => {
-    const xs = [];
-    for (let i = 0; i < 5; i++) xs.push(await modelTime(page, bidi, "ltr"));
-    return xs.sort((a, b) => a - b)[2]; // median of 5
-  };
-  const base = await runs(false);
-  const withAddon = await runs(true);
+  test.setTimeout(400_000);
+  // Alternate base and addon runs so drift in machine load hits both equally.
+  const baseRuns: number[] = [];
+  const addonRuns: number[] = [];
+  for (let i = 0; i < 7; i++) {
+    baseRuns.push(await modelTime(page, false, "ltr"));
+    addonRuns.push(await modelTime(page, true, "ltr"));
+  }
+  // Minimum of 7: noise only ever adds time, so the fastest run is the cleanest.
+  const base = Math.min(...baseRuns);
+  const withAddon = Math.min(...addonRuns);
   const mixedBase = await modelTime(page, false, "mixed");
   const mixed = await modelTime(page, true, "mixed");
   console.log(
