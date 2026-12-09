@@ -1,0 +1,30 @@
+name: test
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1" # weekly: catch xterm.js beta changes that break the internal hook
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        xterm: [pinned, beta]
+    name: xterm ${{ matrix.xterm }}
+    continue-on-error: ${{ matrix.xterm == 'beta' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Use the xterm.js beta
+        if: matrix.xterm == 'beta'
+        run: npm install --no-save @xterm/xterm@beta @xterm/addon-webgl@beta
+      - run: npx playwright install --with-deps chromium
+      - run: npm run typecheck
+      - run: npm test
