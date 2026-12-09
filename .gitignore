@@ -4,3 +4,5 @@ test-results/
 playwright-report/
 .scratch/
 demo/public/claude-session.json
+PLAN.md
+wiki/
