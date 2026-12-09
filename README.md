@@ -4,7 +4,7 @@ Persian, Arabic and Hebrew in [xterm.js](https://github.com/xtermjs/xterm.js) te
 
 | xterm.js | with xterm-addon-bidi |
 |---|---|
-| ![Shell output in plain xterm.js: Persian letters fall apart and words run backwards](docs/before.png) | ![The same output with the addon: joined letters, right-to-left order, intact paths](docs/after.png) |
+| ![Shell output in plain xterm.js: Persian letters fall apart and words run backwards](https://raw.githubusercontent.com/A2M33/xterm-addon-bidi/main/docs/before.png) | ![The same output with the addon: joined letters, right-to-left order, intact paths](https://raw.githubusercontent.com/A2M33/xterm-addon-bidi/main/docs/after.png) |
 
 xterm.js powers the terminals in VS Code, Cursor, Tabby, Hyper and many web IDEs. It has no right-to-left support ([xtermjs/xterm.js#701](https://github.com/xtermjs/xterm.js/issues/701), open since 2017). This addon adds it without changing the terminal buffer, so copying gives you the original text.
 
@@ -50,7 +50,7 @@ Some full-screen programs, Claude Code among them, write Persian already reverse
 
 | xterm.js | with xterm-addon-bidi |
 |---|---|
-| ![A Claude Code answer in Persian, letters unjoined](docs/claude-code-before.png) | ![The same answer with joined letters](docs/claude-code-after.png) |
+| ![A Claude Code answer in Persian, letters unjoined](https://raw.githubusercontent.com/A2M33/xterm-addon-bidi/main/docs/claude-code-before.png) | ![The same answer with joined letters](https://raw.githubusercontent.com/A2M33/xterm-addon-bidi/main/docs/claude-code-after.png) |
 
 ## What it does
 
@@ -60,7 +60,7 @@ Some full-screen programs, Claude Code among them, write Persian already reverse
 - Keeps paths, URLs, `--flags`, version numbers and emails in one left-to-right piece.
 - Maps the cursor, mouse clicks and selection between screen columns and buffer columns. Copying a selection gives you the text in its original order.
 
-![A selected Persian word inside a mixed line: the highlight sits on the right word](docs/selection.png)
+![A selected Persian word inside a mixed line: the highlight sits on the right word](https://raw.githubusercontent.com/A2M33/xterm-addon-bidi/main/docs/selection.png)
 
 ## Limits
 
