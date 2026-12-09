@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>spike A: character joiner</title>
+    <style>
+      body { margin: 0; padding: 16px; background: #1e1e1e; color: #ccc; font-family: system-ui, sans-serif; }
+      .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+      .term { height: 240px; }
+    </style>
+  </head>
+  <body>
+    <div class="row">
+      <div><h3>WebGL, no joiner</h3><div id="before" class="term"></div></div>
+      <div><h3>WebGL + RTL-run joiner</h3><div id="after" class="term"></div></div>
+    </div>
+    <script type="module" src="./spike.ts"></script>
+  </body>
+</html>
