@@ -16,6 +16,17 @@ test("Claude Code session replay screenshot", async ({ page }) => {
   await page.waitForFunction(() => (window as any).replayReady === true, null, { timeout: 20_000 }).catch(() => logs.push("not ready"));
   await page.waitForTimeout(800);
   await page.screenshot({ path: "test-results/claude-replay.png", fullPage: true });
+  // Conversation rows only (12-20): the banner and status line hold local paths.
+  for (const id of ["before", "after"]) {
+    const box = await page.evaluate((id) => {
+      const el = document.querySelector(`#${id} .xterm-screen`)!.getBoundingClientRect();
+      return { x: el.left, y: el.top, w: el.width, rowH: el.height / 30 };
+    }, id);
+    await page.screenshot({
+      path: `docs/claude-code-${id}.png`,
+      clip: { x: box.x, y: box.y + 11 * box.rowH, width: box.w, height: 9 * box.rowH },
+    });
+  }
   await server.close();
   if (logs.length) console.log(logs.join("\n"));
 });
