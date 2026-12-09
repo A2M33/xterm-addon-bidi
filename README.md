@@ -80,10 +80,6 @@ npm run demo      # demo pages on a local Vite server
 
 The browser tests render real terminals in headless Chromium and check cursor, click and selection mapping. `tests/screenshots.spec.ts` regenerates the pictures in `docs/`.
 
-## Credits
-
-The patterns that keep paths, URLs and flags intact come from [ClaudeCodePersianPort](https://github.com/229amini/ClaudeCodePersianPort) (MIT).
-
 ## License
 
 [MIT](LICENSE)

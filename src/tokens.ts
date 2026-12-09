@@ -4,10 +4,7 @@
  * text. Inside a Persian sentence the BiDi algorithm then moves their
  * separators: "/var/log/app" is shown as "var/log/app/". Treating each token
  * as one strong left-to-right unit keeps it intact.
- *
- * The first six patterns are ported from ClaudeCodePersianPort
- * (https://github.com/229amini/ClaudeCodePersianPort, MIT, static-terminal/js/bidi.js,
- * TECHNICAL). The POSIX and relative path patterns are added here for shell output.
+
  */
 const TECHNICAL = new RegExp(
   [
