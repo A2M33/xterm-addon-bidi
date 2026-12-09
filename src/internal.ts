@@ -13,6 +13,7 @@
 import type { Terminal } from "@xterm/xterm";
 import { reorderLine, needsBidi, type BaseDirection } from "./reorder.js";
 import { rtlRuns } from "./joiner.js";
+import { canvasMeasure, stretchWithKashida, type Measure } from "./kashida.js";
 
 interface CellLike {
   getChars(): string;
@@ -70,7 +71,7 @@ function buildView(line: BufferLineLike, cols: number, probe: CellLike, directio
   return { visualToLogical, joins, mirrored };
 }
 
-function makeVisualLine(line: BufferLineLike, view: LineView): BufferLineLike {
+function makeVisualLine(line: BufferLineLike, view: LineView, stretch?: (text: string, cells: number) => string): BufferLineLike {
   const v2l = view.visualToLogical;
   const visualLine = Object.create(line) as BufferLineLike;
   visualLine.loadCell = (x, cell) => {
@@ -90,7 +91,7 @@ function makeVisualLine(line: BufferLineLike, view: LineView): BufferLineLike {
     const logical = v2l.slice(start, end).sort((a, b) => a - b);
     let out = "";
     for (const l of logical) out += line.translateToString(false, l, l + 1);
-    return out;
+    return stretch ? stretch(out, end - start) : out;
   };
   return visualLine;
 }
@@ -110,6 +111,19 @@ export function hookWebglRenderer(terminal: Terminal, direction: BaseDirection =
   const originalUpdate = renderer._updateModel;
   const originalJoins = joinerService.getJoinedCharacters;
 
+  let measure: Measure | undefined;
+  let measureFont = "";
+  const stretch = (text: string, cells: number): string => {
+    const o = terminal.options;
+    const font = `${o.fontWeight ?? "normal"} ${o.fontSize ?? 15}px ${o.fontFamily ?? "monospace"}`;
+    if (font !== measureFont) {
+      measure = canvasMeasure(font);
+      measureFont = font;
+    }
+    const cellWidth: number | undefined = renderer.dimensions?.css?.cell?.width;
+    return cellWidth ? stretchWithKashida(text, cells * cellWidth, measure!) : text;
+  };
+
   renderer._updateModel = function (start: number, end: number) {
     const lines = core.buffer.lines;
     const originalGet = lines.get;
@@ -125,7 +139,7 @@ export function hookWebglRenderer(terminal: Terminal, direction: BaseDirection =
     lines.get = (row: number) => {
       const line = originalGet.call(lines, row);
       const view = line && viewFor(row);
-      return view ? makeVisualLine(line, view) : line;
+      return view ? makeVisualLine(line, view, stretch) : line;
     };
     joinerService.getJoinedCharacters = (row: number) => {
       const view = viewFor(row);

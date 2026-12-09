@@ -2,7 +2,7 @@ import "@xterm/xterm/css/xterm.css";
 import { Terminal } from "@xterm/xterm";
 import { WebglAddon } from "@xterm/addon-webgl";
 import { rtlRuns } from "../src/joiner.js";
-import { hookWebglRenderer } from "../src/internal.js";
+import { BidiAddon } from "../src/index.js";
 import { SAMPLES } from "./samples.js";
 
 type Mode = "none" | "joiner" | "internal";
@@ -12,11 +12,10 @@ function mount(id: string, mode: Mode): void {
   term.open(document.getElementById(id)!);
   term.loadAddon(new WebglAddon());
   if (mode === "joiner") term.registerCharacterJoiner(rtlRuns);
-  if (mode === "internal") {
-    const hook = hookWebglRenderer(term);
-    console.log(`internal hook: ${hook ? "attached" : "NOT FOUND"}`);
-  }
+  let addon: BidiAddon | undefined;
+  if (mode === "internal") term.loadAddon((addon = new BidiAddon()));
   for (const line of SAMPLES) term.writeln(line);
+  if (addon) term.write("", () => console.log(`BidiAddon active: ${addon!.isActive}`));
 }
 
 mount("none", "none");
