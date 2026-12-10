@@ -66,6 +66,8 @@ function cellText(line: BufferLineLike, cols: number, probe: CellLike): string {
 const viewCache = new Map<string, LineView | null>();
 const VIEW_CACHE_MAX = 4000;
 
+const LETTER = /[\p{L}\p{M}]/u;
+
 function isRtlCodepoint(cp: number): boolean {
   return (cp >= 0x0590 && cp <= 0x08ff) || (cp >= 0xfb1d && cp <= 0xfdff) || (cp >= 0xfe70 && cp <= 0xfeff);
 }
@@ -263,17 +265,24 @@ export function hookWebglRenderer(
       const isSel = (x: number) =>
         selection && originalIsSelected ? !!originalIsSelected.call(selection, terminal, view.visualToLogical[x], row) : false;
       const cursorAt = row === cursorRow && cursorView ? cursorView.logicalToVisual[realActive.cursorX] : -1;
+      // A joined run is drawn in the colours of its first cell, so split it where they change too.
+      const line = originalGet.call(lines, row) as BufferLineLike;
+      const style = (x: number) => {
+        const { fg, bg } = line.loadCell(view.visualToLogical[x], probe) as CellDataLike;
+        return `${fg},${bg}`;
+      };
       const out: [number, number][] = [];
       for (const [s0, e0] of view.joins) {
         let s = s0;
         for (let x = s0 + 1; x <= e0; x++) {
-          const edge = x === e0 || isSel(x) !== isSel(x - 1) || x === cursorAt || x - 1 === cursorAt;
+          const edge = x === e0 || isSel(x) !== isSel(x - 1) || x === cursorAt || x - 1 === cursorAt || style(x) !== style(x - 1);
           if (edge) {
-            // A space at the edge of a part would be drawn on the wrong side of it.
+            // Spaces and punctuation at the edge of a part would be drawn on the wrong side of it.
+            const split = s !== s0 || x !== e0;
             let a = s;
             let b = x;
-            while (a < b && view.visual[a] === " ") a++;
-            while (b > a && view.visual[b - 1] === " ") b--;
+            while (split && a < b && !LETTER.test(view.visual[a])) a++;
+            while (split && b > a && !LETTER.test(view.visual[b - 1])) b--;
             if (b - a > 1 && !(cursorAt >= a && cursorAt < b)) out.push([a, b]);
             s = x;
           }
@@ -327,8 +336,18 @@ export function hookWebglRenderer(
       const row = coords[1] - 1 + core.buffer.ydisp;
       const line = core.buffer.lines.get(row) as BufferLineLike | undefined;
       const view = line && buildView(line, core.cols, mouseProbe, direction, isShapeOnly());
-      const logical = view?.visualToLogical[coords[0] - 1];
-      return logical === undefined ? coords : [logical + 1, coords[1]];
+      if (!view) return coords;
+      const v2l = view.visualToLogical;
+      const isSelection = args[4] === true;
+      if (!isSelection) return [(v2l[coords[0] - 1] ?? coords[0] - 1) + 1, coords[1]];
+      // A selection asks for the edge between two characters: xterm.js rounds to the nearest
+      // one, and the edge on the left of a right-to-left cell comes after its character.
+      const cell = originalGetCoords.apply(this, [...args.slice(0, 4), false])![0] - 1;
+      const logical = v2l[cell];
+      if (logical === undefined) return coords;
+      const rightHalf = coords[0] - 1 > cell;
+      const isRtl = v2l[cell + 1] === logical - 1 || v2l[cell - 1] === logical + 1;
+      return [logical + (isRtl !== rightHalf ? 1 : 0) + 1, coords[1]];
     };
   }
 

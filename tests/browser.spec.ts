@@ -107,3 +107,32 @@ test("BDSM: CSI 8 h stops reordering, CSI 8 l brings it back", async ({ page }) 
   await page.evaluate(() => new Promise<void>((d) => (window as unknown as Win).term.write("\x1b[8l", () => d())));
   expect(await cursorVisual()).toBe(1); // implicit mode: reordered
 });
+
+test("dragging over visual cells selects the characters under the pointer", async ({ page }) => {
+  // Visual columns 4..7 show م ا ل س: dragging over the two on the left selects "ام".
+  await openInteract(page, "abc سلام");
+  const { x, y, w } = await page.evaluate(() => {
+    const t = (window as unknown as Win).term;
+    const cell = t._core._renderService.dimensions.css.cell;
+    const box = t.element.querySelector(".xterm-screen").getBoundingClientRect();
+    return { x: box.left, y: box.top + cell.height / 2, w: cell.width };
+  });
+  await page.mouse.move(x + 4.3 * w, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 5.7 * w, y, { steps: 4 });
+  await page.mouse.up();
+  expect(await page.evaluate(() => (window as unknown as Win).term.getSelection())).toBe("ام");
+});
+
+test("words of one RTL run keep their own colours", async ({ page }) => {
+  await openInteract(page, "\x1b[31mخطا:\x1b[0m سلام");
+  const fg = await page.evaluate(() => {
+    const t = (window as unknown as Win).term;
+    const cells = t._core._renderService._renderer.value._model.cells as Uint32Array;
+    return Array.from({ length: 10 }, (_, x) => cells[x * 4 + 2]);
+  });
+  // Visual order: سلام (default colour) in columns 0-3, a space, then خطا: (red) in 5-8.
+  expect(new Set(fg.slice(0, 4)).size).toBe(1);
+  expect(new Set(fg.slice(5, 9)).size).toBe(1);
+  expect(fg[0]).not.toBe(fg[6]);
+});
