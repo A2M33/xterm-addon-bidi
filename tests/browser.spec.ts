@@ -136,3 +136,119 @@ test("words of one RTL run keep their own colours", async ({ page }) => {
   expect(new Set(fg.slice(5, 9)).size).toBe(1);
   expect(fg[0]).not.toBe(fg[6]);
 });
+
+// ---- DOM renderer: the same page without WebGL ----
+
+async function openDom(page: import("@playwright/test").Page, text: string) {
+  await page.goto(`http://localhost:${PORT}/interact.html?renderer=dom`);
+  await page.waitForFunction(() => !!(window as unknown as Win).term);
+  await page.evaluate(() => (window as unknown as Win).term.focus());
+  await page.evaluate(
+    (t) => new Promise<void>((done) => (window as unknown as Win).term.write(t, () => done())),
+    text
+  );
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+}
+
+/** Spans of row 0: text, styles and their place in cells relative to the row. */
+function domRow(page: import("@playwright/test").Page, y = 0) {
+  return page.evaluate((y) => {
+    const t = (window as unknown as Win).term;
+    const w = t._core._renderService.dimensions.css.cell.width;
+    const rowEl = t.element.querySelectorAll(".xterm-rows > div")[y] as HTMLElement;
+    const left = rowEl.getBoundingClientRect().left;
+    return {
+      active: (window as unknown as Win).addon.isActive,
+      spans: Array.from(rowEl.children as HTMLCollectionOf<HTMLElement>).map((s) => {
+        const r = s.getBoundingClientRect();
+        return {
+          text: s.textContent!.replace(/ـ/g, ""), // without the kashida that fills the cells
+          bidi: s.style.unicodeBidi,
+          cursor: s.classList.contains("xterm-cursor"),
+          col: Math.round((r.left - left) / w),
+          cells: Math.round(r.width / w),
+        };
+      }),
+    };
+  }, y);
+}
+
+test("DOM: an RTL run is one isolated span in its visual cells, the rest is not reordered again", async ({ page }) => {
+  await openDom(page, "abc سلام");
+  const { active, spans } = await domRow(page);
+  expect(active).toBe(true);
+  expect(spans).toEqual([
+    { text: "abc ", bidi: "bidi-override", cursor: false, col: 0, cells: 4 },
+    { text: "سلام", bidi: "isolate", cursor: false, col: 4, cells: 4 },
+    { text: " ", bidi: "bidi-override", cursor: true, col: 8, cells: 1 },
+  ]);
+  // The browser draws the run right to left: its first letter is on the right.
+  const firstLetterCol = await page.evaluate(() => {
+    const t = (window as unknown as Win).term;
+    const w = t._core._renderService.dimensions.css.cell.width;
+    const rowEl = t.element.querySelector(".xterm-rows > div") as HTMLElement;
+    const range = document.createRange();
+    range.setStart(rowEl.children[1].firstChild!, 0);
+    range.setEnd(rowEl.children[1].firstChild!, 1);
+    return Math.floor((range.getBoundingClientRect().left - rowEl.getBoundingClientRect().left) / w);
+  });
+  expect(firstLetterCol).toBeGreaterThanOrEqual(6);
+});
+
+test("DOM: rows without RTL text are left as they are", async ({ page }) => {
+  await openDom(page, "plain text");
+  const { spans } = await domRow(page);
+  expect(spans.every((s) => s.bidi === "")).toBe(true);
+});
+
+test("DOM: the cursor is drawn at the visual position of its logical cell", async ({ page }) => {
+  // Logical column 2 of "سلام" is ا, shown at visual column 1.
+  await openDom(page, "سلام[2D");
+  const { spans } = await domRow(page);
+  const cursor = spans.find((s) => s.cursor);
+  expect(cursor).toMatchObject({ text: "ا", col: 1, cells: 1 });
+});
+
+test("DOM: the selection layer covers the visual cells of the selected logical text", async ({ page }) => {
+  await openDom(page, "abc سلام");
+  const boxes = await page.evaluate(async () => {
+    const t = (window as unknown as Win).term;
+    t.select(4, 0, 2); // logical "سل", shown at visual 6..7
+    await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
+    const w = t._core._renderService.dimensions.css.cell.width;
+    const divs = Array.from(t.element.querySelectorAll(".xterm-selection div") as NodeListOf<HTMLElement>);
+    // xterm.js also adds an empty block for the rows between the first and last.
+    return divs.filter((d) => parseFloat(d.style.height) > 0).map((d) => [
+      Math.round(parseFloat(d.style.left) / w),
+      Math.round(parseFloat(d.style.width) / w),
+    ]);
+  });
+  expect(boxes).toEqual([[6, 2]]);
+  expect(await page.evaluate(() => (window as unknown as Win).term.getSelection())).toBe("سل");
+});
+
+test("DOM: words of one RTL run keep their own colours", async ({ page }) => {
+  await openDom(page, "\x1b[31mخطا:\x1b[0m سلام");
+  const { spans } = await domRow(page);
+  // Visual order: سلام in columns 0-3, a space, then خطا: (red) in 5-8.
+  expect(spans.filter((s) => s.bidi === "isolate").map((s) => [s.text, s.col])).toEqual([
+    ["سلام", 0],
+    ["خطا", 6],
+  ]);
+});
+
+test("DOM: a click on a visual cell maps to its logical column", async ({ page }) => {
+  await openDom(page, "abc سلام");
+  const cols = await page.evaluate(() => {
+    const t = (window as unknown as Win).term;
+    const core = t._core;
+    const cell = core._renderService.dimensions.css.cell;
+    const screen = t.element.querySelector(".xterm-screen") as HTMLElement;
+    const box = screen.getBoundingClientRect();
+    const mouse = core._mouseCoordsService ?? core._mouseService;
+    const at = (visual: number) =>
+      mouse.getCoords({ clientX: box.left + (visual + 0.5) * cell.width, clientY: box.top + 0.5 * cell.height }, screen, t.cols, t.rows, false)[0] - 1;
+    return [0, 4, 5, 6, 7].map(at);
+  });
+  expect(cols).toEqual([0, 7, 6, 5, 4]);
+});

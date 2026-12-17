@@ -1,6 +1,6 @@
 import type { IDisposable, ITerminalAddon, Terminal } from "@xterm/xterm";
 import type { BaseDirection } from "./reorder.js";
-import { hookWebglRenderer, type InternalHook, type ReorderMode } from "./internal.js";
+import { hookRenderer, type InternalHook, type ReorderMode } from "./internal.js";
 export type { ReorderMode } from "./internal.js";
 
 export { reorderLine, needsBidi } from "./reorder.js";
@@ -26,9 +26,9 @@ export interface BidiAddonOptions {
  * RTL/BiDi rendering for xterm.js: visual reordering (UAX #9), Arabic-script
  * joining and mirrored brackets, with the logical buffer left untouched.
  *
- * Needs the WebGL renderer (`@xterm/addon-webgl`). The addon can be loaded
- * before or after it: it attaches on the first render where WebGL is active,
- * and re-attaches if the renderer is replaced.
+ * Works with the WebGL renderer (`@xterm/addon-webgl`) and the built-in DOM
+ * renderer. The addon can be loaded before or after the WebGL addon: it
+ * attaches on the first render and re-attaches if the renderer is replaced.
  */
 export class BidiAddon implements ITerminalAddon {
   readonly options: Required<BidiAddonOptions>;
@@ -48,7 +48,7 @@ export class BidiAddon implements ITerminalAddon {
     this.options = { direction: options.direction ?? "auto", reorder: options.reorder ?? "auto" };
   }
 
-  /** True while the addon is drawing RTL text (WebGL renderer found and hooked). */
+  /** True while the addon is drawing RTL text (the renderer was found and hooked). */
   get isActive(): boolean {
     return this.hook !== null;
   }
@@ -95,7 +95,7 @@ export class BidiAddon implements ITerminalAddon {
     if (renderer === this.hookedRenderer && this.hook) return;
     this.hook?.dispose();
     try {
-      this.hook = hookWebglRenderer(terminal, this.options.direction, () => this.reorderMode());
+      this.hook = hookRenderer(terminal, this.options.direction, () => this.reorderMode());
     } catch {
       this.hook = null; // unsupported xterm.js internals: leave the terminal as it is
     }

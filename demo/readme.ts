@@ -38,7 +38,8 @@ function mount(id: string, withAddon: boolean): void {
     theme: { background: "#161b22" },
   });
   term.open(document.getElementById(id)!);
-  term.loadAddon(new WebglAddon());
+  // ?renderer=dom shows the same session in the DOM renderer.
+  if (new URLSearchParams(location.search).get("renderer") !== "dom") term.loadAddon(new WebglAddon());
   if (withAddon) term.loadAddon(new BidiAddon());
   term.write(SESSION.join("\r\n"));
 }
