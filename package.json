@@ -13,7 +13,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "demo": "vite demo",
     "test": "playwright test",
-    "perf": "node -e \"process.env.PERF=1;require('child_process').execSync('npx playwright test',{stdio:'inherit',env:process.env})\""
+    "perf": "node -e \"process.env.PERF=1;require('child_process').execSync('npx playwright test',{stdio:'inherit',env:process.env})\"",
+    "demo:build": "vite build -c vite.pages.config.ts"
   },
   "keywords": [
     "xterm",

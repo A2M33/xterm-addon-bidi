@@ -8,6 +8,8 @@ Persian, Arabic and Hebrew in [xterm.js](https://github.com/xtermjs/xterm.js) te
 
 xterm.js powers the terminals in VS Code, Cursor, Tabby, Hyper and many web IDEs. It has no right-to-left support ([xtermjs/xterm.js#701](https://github.com/xtermjs/xterm.js/issues/701), open since 2017). This addon adds it without changing the terminal buffer, so copying gives you the original text.
 
+**[Try it in the browser](https://a2m33.github.io/xterm-addon-bidi/):** type your own text and compare both terminals, in the WebGL or the DOM renderer.
+
 ## Install
 
 ```sh

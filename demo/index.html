@@ -2,18 +2,73 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>xterm-addon-bidi demo</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>xterm-addon-bidi: RTL in xterm.js, live demo</title>
+    <meta name="description" content="Type Persian, Arabic or Hebrew and compare plain xterm.js with xterm-addon-bidi." />
     <style>
-      body { margin: 0; padding: 16px; background: #1e1e1e; color: #ccc; font-family: system-ui, sans-serif; }
-      .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-      .term { height: 260px; }
+      :root { color-scheme: dark; }
+      body { margin: 0; padding: 24px; background: #0d1117; color: #c9d1d9; font: 14px/1.5 system-ui, sans-serif; }
+      main { max-width: 1120px; margin: 0 auto; }
+      h1 { font-size: 20px; margin: 0 0 4px; color: #e6edf3; }
+      header p { margin: 0 0 20px; color: #8b949e; }
+      a { color: #58a6ff; }
+      .controls { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: end; margin-bottom: 12px; }
+      label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #8b949e; }
+      select, button { font: inherit; color: #c9d1d9; background: #21262d; border: 1px solid #30363d; border-radius: 6px; padding: 5px 10px; }
+      button { cursor: pointer; }
+      button:hover, select:hover { border-color: #8b949e; }
+      textarea { width: 100%; box-sizing: border-box; height: 132px; resize: vertical; font: 14px/1.5 ui-monospace, Consolas, monospace;
+        color: #c9d1d9; background: #161b22; border: 1px solid #30363d; border-radius: 6px; padding: 8px 10px; margin-bottom: 16px; }
+      textarea:focus, select:focus, button:focus-visible { outline: 2px solid #1f6feb; outline-offset: 1px; }
+      .panes { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; }
+      .pane { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 10px 12px 12px; min-width: 0; overflow: hidden; }
+      .label { font-size: 13px; margin: 0 0 8px; color: #8b949e; }
+      .label b { color: #e6edf3; font-weight: 600; }
+      footer { margin-top: 20px; color: #8b949e; font-size: 13px; }
+      code { font: 13px ui-monospace, Consolas, monospace; background: #21262d; padding: 1px 5px; border-radius: 4px; }
     </style>
   </head>
   <body>
-    <div class="row">
-      <div><h3>Without addon</h3><div id="before" class="term"></div></div>
-      <div><h3>With addon</h3><div id="after" class="term"></div></div>
-    </div>
+    <main>
+      <header>
+        <h1>xterm-addon-bidi</h1>
+        <p>Persian, Arabic and Hebrew in xterm.js. Edit the text below; both terminals receive the same bytes.
+          <a href="https://github.com/A2M33/xterm-addon-bidi">GitHub</a> ·
+          <a href="https://www.npmjs.com/package/xterm-addon-bidi">npm</a></p>
+      </header>
+
+      <div class="controls">
+        <label>Renderer
+          <select id="renderer">
+            <option value="webgl">WebGL</option>
+            <option value="dom">DOM</option>
+          </select>
+        </label>
+        <label>Paragraph direction
+          <select id="direction">
+            <option value="auto">auto (first strong letter)</option>
+            <option value="ltr">ltr</option>
+            <option value="rtl">rtl</option>
+          </select>
+        </label>
+        <label>Examples
+          <select id="preset"></select>
+        </label>
+        <button id="reset" type="button">Reset text</button>
+      </div>
+
+      <textarea id="input" spellcheck="false" aria-label="Text written to both terminals, one line per row"></textarea>
+
+      <div class="panes">
+        <div class="pane"><p class="label"><b>xterm.js</b> as it is</p><div id="before"></div></div>
+        <div class="pane"><p class="label"><b>xterm.js + xterm-addon-bidi</b></p><div id="after"></div></div>
+      </div>
+
+      <footer>
+        <code>npm i xterm-addon-bidi</code> then <code>term.loadAddon(new BidiAddon())</code>.
+        Escape sequences such as <code>\x1b[32m</code> in the text are sent as real escapes, so colours work.
+      </footer>
+    </main>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>
