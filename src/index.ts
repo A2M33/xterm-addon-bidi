@@ -1,6 +1,7 @@
 import type { IDisposable, ITerminalAddon, Terminal } from "@xterm/xterm";
 import type { BaseDirection } from "./reorder.js";
 import { hookRenderer, type InternalHook, type ReorderMode } from "./internal.js";
+import { hookRowLayout } from "./layout.js";
 export type { ReorderMode } from "./internal.js";
 
 export { reorderLine, needsBidi } from "./reorder.js";
@@ -29,12 +30,18 @@ export interface BidiAddonOptions {
  * Works with the WebGL renderer (`@xterm/addon-webgl`) and the built-in DOM
  * renderer. The addon can be loaded before or after the WebGL addon: it
  * attaches on the first render and re-attaches if the renderer is replaced.
+ *
+ * On an xterm.js with the proposed row layout API
+ * (`Terminal.registerRowLayoutProvider`) and `allowProposedApi: true`, the
+ * addon uses that API instead of xterm.js internals.
  */
 export class BidiAddon implements ITerminalAddon {
   readonly options: Required<BidiAddonOptions>;
   private terminal: Terminal | undefined;
   private hook: InternalHook | null = null;
   private hookedRenderer: unknown;
+  /** True when the addon uses the public row layout API rather than renderer hooks. */
+  private publicApi = false;
   private onRender: IDisposable | undefined;
   private parserHooks: IDisposable[] = [];
   /**
@@ -51,6 +58,11 @@ export class BidiAddon implements ITerminalAddon {
   /** True while the addon is drawing RTL text (the renderer was found and hooked). */
   get isActive(): boolean {
     return this.hook !== null;
+  }
+
+  /** True when the addon draws through xterm.js's row layout API, false when it hooks the renderer. */
+  get usesRowLayoutApi(): boolean {
+    return this.hook !== null && this.publicApi;
   }
 
   activate(terminal: Terminal): void {
@@ -92,8 +104,16 @@ export class BidiAddon implements ITerminalAddon {
     const terminal = this.terminal;
     if (!terminal) return;
     const renderer = (terminal as any)._core?._renderService?._renderer?.value;
-    if (renderer === this.hookedRenderer && this.hook) return;
+    if (this.hook && (this.publicApi || renderer === this.hookedRenderer)) return;
+    const layout = hookRowLayout(terminal, this.options.direction, () => this.reorderMode());
+    if (layout) {
+      this.hook?.dispose();
+      this.hook = layout;
+      this.publicApi = true;
+      return; // registering a provider refreshes the terminal
+    }
     this.hook?.dispose();
+    this.publicApi = false;
     try {
       this.hook = hookRenderer(terminal, this.options.direction, () => this.reorderMode());
     } catch {

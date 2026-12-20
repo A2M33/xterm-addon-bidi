@@ -16,17 +16,17 @@ import { rtlRuns } from "./joiner.js";
 import { maskTechnicalTokens } from "./tokens.js";
 import { canvasMeasure, stretchWithKashida, type Measure } from "./kashida.js";
 
-interface CellLike {
+export interface CellLike {
   getChars(): string;
   getWidth(): number;
 }
-interface BufferLineLike {
+export interface BufferLineLike {
   length: number;
   loadCell(x: number, cell: CellLike): CellLike;
   translateToString(trimRight?: boolean, start?: number, end?: number): string;
 }
 
-interface LineView {
+export interface LineView {
   /**
    * Shape-only view: the program already wrote this line in visual order (as
    * full-screen apps like Claude Code do), so cells stay put and only RTL runs
@@ -91,7 +91,7 @@ function lineHasRtl(line: BufferLineLike): boolean {
   return false;
 }
 
-function buildView(line: BufferLineLike, cols: number, probe: CellLike, direction: BaseDirection, shapeOnly: boolean): LineView | null {
+export function buildView(line: BufferLineLike, cols: number, probe: CellLike, direction: BaseDirection, shapeOnly: boolean): LineView | null {
   if (!lineHasRtl(line)) return null;
   const plain = line.translateToString(true);
   const key = `${shapeOnly ? "s" : direction}|${cols}|${plain}`;
@@ -229,8 +229,6 @@ interface HookContext {
 
 function makeContext(terminal: Terminal, renderer: any, direction: BaseDirection, reorder: ReorderMode | (() => ReorderMode)): HookContext {
   const core = (terminal as any)._core;
-  let measure: Measure | undefined;
-  let measureFont = "";
   const context: HookContext = {
     terminal,
     core,
@@ -241,16 +239,7 @@ function makeContext(terminal: Terminal, renderer: any, direction: BaseDirection
       const mode = typeof reorder === "function" ? reorder() : reorder;
       return mode === "never" || (mode === "auto" && core.buffers?.active === core.buffers?.alt);
     },
-    stretch(text, cells) {
-      const o = terminal.options;
-      const font = `${o.fontWeight ?? "normal"} ${o.fontSize ?? 15}px ${o.fontFamily ?? "monospace"}`;
-      if (font !== measureFont) {
-        measure = canvasMeasure(font);
-        measureFont = font;
-      }
-      const cellWidth: number | undefined = renderer.dimensions?.css?.cell?.width;
-      return cellWidth ? stretchWithKashida(text, cells * cellWidth, measure!) : text;
-    },
+    stretch: makeStretch(terminal, () => renderer.dimensions?.css?.cell?.width),
     broken: false,
     disable(error) {
       // xterm.js internals changed under us: stop reordering, keep the terminal working.
@@ -259,6 +248,23 @@ function makeContext(terminal: Terminal, renderer: any, direction: BaseDirection
     },
   };
   return context;
+}
+
+/** Stretches an RTL run with kashida to the width of its cells, in the terminal's font. */
+export function makeStretch(terminal: Terminal, cellWidth: () => number | undefined): (text: string, cells: number) => string {
+  let measure: Measure | undefined;
+  let measureFont = "";
+  return (text, cells) => {
+    const width = cellWidth();
+    if (!width) return text;
+    const o = terminal.options;
+    const font = `${o.fontWeight ?? "normal"} ${o.fontSize ?? 15}px ${o.fontFamily ?? "monospace"}`;
+    if (font !== measureFont) {
+      measure = canvasMeasure(font);
+      measureFont = font;
+    }
+    return stretchWithKashida(text, cells * width, measure!);
+  };
 }
 
 /**

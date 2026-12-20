@@ -68,7 +68,7 @@ Some full-screen programs, Claude Code among them, write Persian already reverse
 
 ## Limits
 
-- The addon reads xterm.js internals, so each release pins a range of `@xterm/xterm` versions. I proposed a public hook upstream in [xterm.js#701](https://github.com/xtermjs/xterm.js/issues/701#issuecomment-7549880164) and built it on the [`row-layout-provider`](https://github.com/A2M33/xterm.js/tree/row-layout-provider) branch, for the WebGL and DOM renderers. Once xterm.js accepts it, the addon will drop the internals.
+- The addon reads xterm.js internals, so each release pins a range of `@xterm/xterm` versions. I proposed a public hook upstream in [xterm.js#701](https://github.com/xtermjs/xterm.js/issues/701#issuecomment-7549880164) and built it on the [`row-layout-provider`](https://github.com/A2M33/xterm.js/tree/row-layout-provider) branch, for the WebGL and DOM renderers. If your xterm.js has `registerRowLayoutProvider` and you set `allowProposedApi: true`, the addon uses that hook and skips the internals. `addon.usesRowLayoutApi` tells you which path it took.
 - Each row is its own paragraph. A sentence that wraps onto the next row is ordered row by row.
 - Dragging a selection across a direction change selects a range of the original text, which can look split on screen. GNOME Terminal and other BiDi terminals behave the same way.
 - Hebrew and digit-only runs have no kashida, so they can show small gaps.
