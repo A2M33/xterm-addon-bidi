@@ -10,6 +10,11 @@ xterm.js powers the terminals in VS Code, Cursor, Tabby, Hyper and many web IDEs
 
 **[Try it in the browser](https://a2m33.github.io/xterm-addon-bidi/):** type your own text and compare both terminals, in the WebGL or the DOM renderer.
 
+Use it in your terminal today:
+
+- **VS Code and Cursor:** [bidi-terminal](https://github.com/A2M33/bidi-terminal) opens a terminal tab with the addon.
+- **Tabby:** [tabby-bidi](https://github.com/A2M33/tabby-bidi) loads it into every terminal tab.
+
 ## Install
 
 ```sh
