@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        xterm: [pinned, beta]
+        xterm: [pinned, "5.5", beta]
     name: xterm ${{ matrix.xterm }}
     continue-on-error: ${{ matrix.xterm == 'beta' }}
     steps:
@@ -25,6 +25,9 @@ jobs:
       - name: Use the xterm.js beta
         if: matrix.xterm == 'beta'
         run: npm install --no-save @xterm/xterm@beta @xterm/addon-webgl@beta
+      - name: Use xterm.js 5.5 (shipped by Tabby 1.0.238 and other apps still on 5.x)
+        if: matrix.xterm == '5.5'
+        run: npm install --no-save @xterm/xterm@5.5.0 @xterm/addon-webgl@0.17.0
       - run: npx playwright install --with-deps chromium
       - run: npm run typecheck
       - run: npm test

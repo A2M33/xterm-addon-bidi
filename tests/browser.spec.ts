@@ -129,11 +129,14 @@ test("words of one RTL run keep their own colours", async ({ page }) => {
   const fg = await page.evaluate(() => {
     const t = (window as unknown as Win).term;
     const cells = t._core._renderService._renderer.value._model.cells as Uint32Array;
-    return Array.from({ length: 10 }, (_, x) => cells[x * 4 + 2]);
+    // Only cells that draw a glyph: a joined run's trailing cells are blank, and
+    // WebGL 0.17 (xterm.js 5.5) leaves their colours unset.
+    return Array.from({ length: 10 }, (_, x) => (cells[x * 4] ? cells[x * 4 + 2] : undefined));
   });
+  const drawn = (a: (number | undefined)[]) => new Set(a.filter((v) => v !== undefined));
   // Visual order: سلام (default colour) in columns 0-3, a space, then خطا: (red) in 5-8.
-  expect(new Set(fg.slice(0, 4)).size).toBe(1);
-  expect(new Set(fg.slice(5, 9)).size).toBe(1);
+  expect(drawn(fg.slice(0, 4)).size).toBe(1);
+  expect(drawn(fg.slice(5, 9)).size).toBe(1);
   expect(fg[0]).not.toBe(fg[6]);
 });
 

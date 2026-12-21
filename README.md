@@ -16,7 +16,7 @@ xterm.js powers the terminals in VS Code, Cursor, Tabby, Hyper and many web IDEs
 npm install xterm-addon-bidi @xterm/xterm
 ```
 
-Add `@xterm/addon-webgl` too if you want the WebGL renderer.
+Add `@xterm/addon-webgl` too if you want the WebGL renderer. Works with xterm.js 6.0 and 5.5 (WebGL addon 0.19 or 0.17).
 
 ## Use
 
