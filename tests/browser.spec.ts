@@ -140,6 +140,44 @@ test("words of one RTL run keep their own colours", async ({ page }) => {
   expect(fg[0]).not.toBe(fg[6]);
 });
 
+/** Columns of row 0 that the WebGL link layer has painted. */
+function underlinedCols(page: import("@playwright/test").Page) {
+  return page.evaluate(() => {
+    const t = (window as unknown as Win).term;
+    const canvas = t.element.querySelector("canvas.xterm-link-layer") as HTMLCanvasElement;
+    const cell = t._core._renderService.dimensions.device.cell;
+    const ctx = canvas.getContext("2d")!;
+    const cols: number[] = [];
+    for (let x = 0; x < t.cols; x++) {
+      const { data } = ctx.getImageData(Math.floor((x + 0.5) * cell.width), 0, 1, Math.floor(cell.height));
+      if (data.some((v) => v !== 0)) cols.push(x);
+    }
+    return cols;
+  });
+}
+
+for (const [name, text, hover, cols] of [
+  // Right-to-left line: the link is stored in columns 5..8 and shown in 0..3.
+  ["an LTR link in a right-to-left line", "سلام \x1b]8;;https://example.com\x07link\x1b]8;;\x07", 1, [0, 1, 2, 3]],
+  // One link over both directions, stored in columns 2..5 (c, space, س, ل): shown in 2, 3, 6 and 7.
+  ["a link that covers two visual ranges", "ab\x1b]8;;https://example.com\x07c سل\x1b]8;;\x07ام", 2, [2, 3, 6, 7]],
+] as const) {
+  test(`WebGL: the underline of ${name} is drawn under its visual cells`, async ({ page }) => {
+    await openInteract(page, text);
+    const { x, y, w, h } = await page.evaluate(() => {
+      const t = (window as unknown as Win).term;
+      const cell = t._core._renderService.dimensions.css.cell;
+      const box = t.element.querySelector(".xterm-screen").getBoundingClientRect();
+      return { x: box.left, y: box.top, w: cell.width, h: cell.height };
+    });
+    await page.mouse.move(x + (hover + 0.5) * w, y + 3.5 * h);
+    await page.mouse.move(x + (hover + 0.5) * w, y + 0.5 * h);
+    await expect.poll(() => underlinedCols(page)).toEqual(cols);
+    await page.mouse.move(x + (hover + 0.5) * w, y + 3.5 * h);
+    await expect.poll(() => underlinedCols(page)).toEqual([]);
+  });
+}
+
 // ---- DOM renderer: the same page without WebGL ----
 
 async function openDom(page: import("@playwright/test").Page, text: string) {

@@ -396,10 +396,49 @@ function hookWebgl(context: HookContext, renderer: any): RendererHook | null {
     }
   };
 
+  const links = hookLinkLayer(context, renderer, WorkCell);
   return {
     WorkCell,
     dispose() {
       renderer._updateModel = originalUpdate;
+      links?.dispose();
+    },
+  };
+}
+
+/** WebGL draws the underline of a hovered link on its own canvas, in logical columns: move it to the visual ones. */
+function hookLinkLayer(context: HookContext, renderer: any, WorkCell: new () => CellLike): InternalHook | null {
+  const { core } = context;
+  const layer = renderer._renderLayers?.find?.((l: any) => l?._canvas?.classList?.contains("xterm-link-layer"));
+  const originalFill = layer?._fillBottomLineAtCells;
+  const originalClear = layer?._clearCells;
+  if (typeof originalFill !== "function" || typeof originalClear !== "function") return null;
+  const linkProbe = new WorkCell();
+  layer._fillBottomLineAtCells = function (x: number, y: number, width = 1) {
+    const line = context.broken ? undefined : (core.buffer.lines.get(y + core.buffer.ydisp) as BufferLineLike | undefined);
+    const view = line && buildView(line, core.cols, linkProbe, context.direction, context.isShapeOnly());
+    if (!view) return originalFill.call(this, x, y, width);
+    let runStart = -1;
+    for (let v = 0; v <= view.visualToLogical.length; v++) {
+      const l = view.visualToLogical[v];
+      const inside = l !== undefined && l >= x && l < x + width;
+      if (inside && runStart === -1) runStart = v;
+      if (!inside && runStart !== -1) {
+        originalFill.call(this, runStart, y, v - runStart);
+        runStart = -1;
+      }
+    }
+  };
+  // The layer holds one link at a time, so clear whole rows: the text may have changed since the underline was drawn.
+  layer._clearCells = function (_x: number, y: number, _width: number, height: number) {
+    originalClear.call(this, 0, y, core.cols, height);
+  };
+  return {
+    dispose() {
+      delete layer._fillBottomLineAtCells;
+      delete layer._clearCells;
+      if (layer._fillBottomLineAtCells !== originalFill) layer._fillBottomLineAtCells = originalFill;
+      if (layer._clearCells !== originalClear) layer._clearCells = originalClear;
     },
   };
 }
